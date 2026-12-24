@@ -1,0 +1,12 @@
+indicator,type,confidence,notes
+45.77.53.176,ipv4,high,C2 infrastructure associated with PowerShell stager and stream:http telemetry (ports 443 and 3333)
+/admin/get.php,uri_path,high,Stager retrieval path extracted from initial PowerShell payload
+/images/logos.png,uri_path,medium,Disguised HTTP GET path observed in stream:http against 45.77.53.176:3333 on FYOODOR-L
+svsync,account,high,Local backdoor account created via net.exe and added to Administrators on FYOODOR-L
+HKCU\Software\Microsoft\Windows\Update,registry_key,high,Value Update used for encoded payload staging/persistence on FYOODOR-L
+Updater,scheduled_task,high,Daily SYSTEM task created via schtasks.exe on FYOODOR-L (later deleted during cleanup)
+C:\Windows\Temp\indor.exe,file_path,high,Internal scanner targeting 192.168.9.1-192.168.9.50 from FYOODOR-L
+C:\Windows\Temp\unzipped\lsof-master\iexplorer.exe,file_path,high,Masqueraded binary used to send Struts2 exploit requests to 192.168.9.30:8080
+192.168.9.30,ipv4,high,Internal target host (hoth) running frothlyinventory (Apache Struts2) and suitecrm
+/ubuntu/pool/universe/n/netcat/netcat-traditional_1.10-41_amd64.deb,uri_path,medium,Observed with HTTP 200 in stream:http on hoth during post-exploitation window
+/suitecrm/blargh.tgz,uri_path,medium,Archive path observed in HTTP telemetry on hoth during investigation window
