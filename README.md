@@ -32,6 +32,24 @@ Before running the Splunk pivots, the initial PowerShell stager observed on BSTO
 3. *IOC extraction:* Pulled the C2 IP (45.77.53.176), ports (443 / 3333), staging URI (/admin/get.php), and RC4 decryption material.
 
 Pivoting on 45.77.53.176 in Splunk immediately showed that BSTOLL-L was not isolated—telemetry spanned FYOODOR-L, ABUNGST-L, hoth, and splunkhwf.froth.ly. Correlating process trees then separated initial delivery (browser_broker.exe -> powershell.exe across three workstations) from full post-exploitation on FYOODOR-L (fodhelper.exe UAC bypass, svsync local admin persistence, Updater scheduled task, firewall disablement, indor.exe scanning, and Apache Struts2 exploitation against 192.168.9.30:8080).
+## Investigation Evidence (Screenshots)
+
+### 1. Initial Base64 Stager & Decoding
+![BSTOLL-L user with Base64 payload](BSTOLL-L%20user%20with%20base%2064.jpeg)
+![Decoding Base64 payload](Decoding%20Base64%20payload.jpeg)
+![Decoding the encoded payload](Decoding%20the%20encoded.jpeg)
+![Decoded Base64 payload query](Decoded%20base-64%20payload%20query.jpeg)
+
+### 2. Multi-Host Pivot: FYOODOR-L & ABUNGST-L
+![Query on FYOODOR-L and ABUNGST-L 1](Query%20on%20FYOODOR-L%20and%20ABUNGST-L%201.jpeg)
+![Query on FYOODOR-L and ABUNGST-L 2](Query%20on%20FYOODOR-L%20and%20ABUNGST-L%202.jpeg)
+![Query on FYOODOR-L and ABUNGST-L 3](Query%20on%20FYOODOR-L%20and%20ABUNGST-L%203.jpeg)
+![Query on FYOODOR-L and ABUNGST-L 4](Query%20on%20FYOODOR-L%20and%20ABUNGST-L%204.jpeg)
+![Query on FYOODOR-L and ABUNGST-L 5](Query%20on%20FYOODOR-L%20and%20ABUNGST-L%205.jpeg)
+
+### 3. Confirming Exploitation
+![Query confirming exploitation 1.1](Query%20confirming%20exploitation%201.1.jpeg)
+![Query confirming exploitation 1.2](Query%20confirming%20exploitation%201.2.jpeg)
 
 See spl-queries.spl for the full commented hunt sequence.
 
