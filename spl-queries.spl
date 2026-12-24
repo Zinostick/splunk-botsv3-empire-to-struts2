@@ -1,0 +1,59 @@
+/* ============================================================================
+   BOTSv3 Investigation Playbook — From Initial Stager to Multi-Host Pivot
+   ============================================================================
+   How we got here:
+   1. Started from a suspicious PowerShell execution lead on BSTOLL-L containing
+      a Base64-encoded stager.
+   2. Decoded the Base64 payload (UTF-16LE in CyberChef) to reveal the C2
+      infrastructure: 45.77.53.176 (ports 443/3333), URI /admin/get.php, and
+      the RC4 decryption material.
+   3. Pivoted on 45.77.53.176 in Splunk to check if BSTOLL-L was isolated.
+      It wasn't—telemetry lit up across FYOODOR-L, ABUNGST-L, hoth, and
+      splunkhwf.froth.ly.
+   4. Correlated process trees across hosts to prove the same lure hit
+      multiple workstations, then tracked FYOODOR-L through UAC bypass,
+      persistence, firewall disablement, scanning, and Struts2 exploitation
+      against 192.168.9.30:8080 (hoth).
+   ============================================================================ */
+
+/* --- Stage 1: Scope the C2 IP extracted from the decoded Base64 stager ---
+   Why: After decoding the stager and pulling 45.77.53.176 + /admin/get.php,
+   we needed to see every sourcetype and host touching it without letting
+   stats drop events that lack HTTP fields. */
+index=botsv3 "45.77.53.176"
+| stats count by sourcetype, host
+| sort -count
+
+/* --- Stage 2: Check live network/host proof on FYOODOR-L ---
+   Why: Confirmed BSTOLL-L wasn't alone—FYOODOR-L showed DNS, HTTP (including
+   disguised /images/logos.png on port 3333), and Security log ties to the
+   C2 infrastructure. */
+index=botsv3 "45.77.53.176" host="FYOODOR-L" sourcetype IN ("stream:http", "stream:dns", "WinEventLog:Security")
+| table _time, sourcetype, src_ip, dest_ip, dest_port, query, http_method, uri_path, status, EventCode
+| sort _time
+
+/* --- Stage 3: Prove multi-host delivery of the malicious PowerShell code ---
+   Why: Tested whether the campaign was sent to multiple users rather than
+   scanned from BSTOLL-L. Confirmed browser_broker.exe -> powershell.exe
+   across BSTOLL-L, ABUNGST-L, and FYOODOR-L within minutes. */
+index=botsv3 (sourcetype="XmlWinEventLog*" OR sourcetype="WinEventLog*") powershell (enc OR SQB)
+| stats count earliest(_time) as first_seen latest(_time) as last_seen by host, Account_Name, Creator_Process_Name
+| convert ctime(first_seen) ctime(last_seen)
+
+/* --- Stage 4: Separate "hit by stager" from "fully exploited" ---
+   Why: BSTOLL-L looked quieter in process follow-ons, while FYOODOR-L showed
+   the full escalation chain: fodhelper.exe UAC bypass, HKCU registry staging,
+   svsync local admin creation, Updater scheduled task, WmiPrvSE.exe, netsh
+   firewall disablement, indor.exe scanning, and Struts2 probes. */
+index=botsv3 sourcetype="wineventlog" host IN ("FYOODOR-L", "ABUNGST-L") (fodhelper OR WmiPrvSE OR powershell OR net.exe OR schtasks OR netsh OR indor)
+| table _time, host, Account_Name, Creator_Process_Name, New_Process_Name, Process_Command_Line
+| sort _time
+
+/* --- Stage 5: Validate the internal pivot & staging on 192.168.9.30 (hoth) ---
+   Why: Confirmed the Struts2 exploit targeting frothlyinventory/showcase.action
+   wasn't just noise—HTTP 200 activity included netcat-traditional (.deb) and
+   /suitecrm/blargh.tgz alongside multi-host web touches (including JMORTOS-L). */
+index=botsv3 ("192.168.9.30" OR "frothlyinventory" OR "showcase.action")
+| stats count earliest(_time) as first_seen latest(_time) as last_seen values(status) as statuses by host, sourcetype, uri_path
+| convert ctime(first_seen) ctime(last_seen)
+| sort -count
